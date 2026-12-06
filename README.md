@@ -43,7 +43,7 @@ La definición completa de objetivos, servicios y progresión está en
 | **02 — EC2 y hosting** | Instancias, redes, Apache y despliegue de una ruleta web | [`README.md`](curriculum/02-ec2-hosting/README.md), [`prerrequisitos.md`](curriculum/02-ec2-hosting/prerrequisitos.md), [`recursos.md`](curriculum/02-ec2-hosting/recursos.md), [`roulette.html`](curriculum/02-ec2-hosting/roulette.html), [`presentacion.pdf`](curriculum/02-ec2-hosting/presentacion.pdf) |
 | **03 — Lambda** | Funciones serverless, API Gateway, CloudWatch y limpieza de recursos | [`README.md`](curriculum/03-lambda/README.md), [`prerrequisitos.md`](curriculum/03-lambda/prerrequisitos.md), [`recursos.md`](curriculum/03-lambda/recursos.md) |
 | **04 — API Gateway y DynamoDB** | APIs HTTP con rutas REST, Lambda, persistencia en DynamoDB, throttling y limpieza de recursos | [`README.md`](curriculum/04-api-gateway-dynamodb/README.md), [`prerrequisitos.md`](curriculum/04-api-gateway-dynamodb/prerrequisitos.md), [`recursos.md`](curriculum/04-api-gateway-dynamodb/recursos.md) |
-| **05 — Bedrock** | Modelos fundacionales, prompts, evaluación y uso responsable de IA generativa | Carpeta reservada para el material del módulo |
+| **05 — Bedrock** | Modelos fundacionales, Playground, Converse API con Lambda y API Gateway, evaluación de respuestas, costos por token y uso responsable de IA generativa | [`README.md`](curriculum/05-bedrock/README.md), [`prerrequisitos.md`](curriculum/05-bedrock/prerrequisitos.md), [`recursos.md`](curriculum/05-bedrock/recursos.md) |
 | **06 — Braket** | Circuitos, simuladores y fundamentos de computación cuántica | Carpeta reservada para el material del módulo |
 
 Cada módulo puede incluir una guía principal, prerrequisitos, recursos,

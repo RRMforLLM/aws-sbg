@@ -1,0 +1,7 @@
+- [AWS Skill Builder: cursos de Amazon Bedrock](https://skillbuilder.aws/search?searchText=bedrock)
+- [Documentación: ¿Qué es Amazon Bedrock?](https://docs.aws.amazon.com/es_es/bedrock/latest/userguide/what-is-bedrock.html)
+- [Documentación: Converse API](https://docs.aws.amazon.com/es_es/bedrock/latest/userguide/conversation-inference.html)
+- [Documentación: Ingeniería de prompts](https://docs.aws.amazon.com/es_es/bedrock/latest/userguide/prompt-engineering-guidelines.html)
+- [Documentación: Amazon Bedrock Guardrails](https://docs.aws.amazon.com/es_es/bedrock/latest/userguide/guardrails.html)
+- [Precios de Amazon Bedrock](https://aws.amazon.com/bedrock/pricing/)
+- [IA responsable en AWS](https://aws.amazon.com/ai/responsible-ai/)
