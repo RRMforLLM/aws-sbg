@@ -44,7 +44,7 @@ La definición completa de objetivos, servicios y progresión está en
 | **03 — Lambda** | Funciones serverless, API Gateway, CloudWatch y limpieza de recursos | [`README.md`](curriculum/03-lambda/README.md), [`prerrequisitos.md`](curriculum/03-lambda/prerrequisitos.md), [`recursos.md`](curriculum/03-lambda/recursos.md) |
 | **04 — API Gateway y DynamoDB** | APIs HTTP con rutas REST, Lambda, persistencia en DynamoDB, throttling y limpieza de recursos | [`README.md`](curriculum/04-api-gateway-dynamodb/README.md), [`prerrequisitos.md`](curriculum/04-api-gateway-dynamodb/prerrequisitos.md), [`recursos.md`](curriculum/04-api-gateway-dynamodb/recursos.md) |
 | **05 — Bedrock** | Modelos fundacionales, Playground, Converse API con Lambda y API Gateway, evaluación de respuestas, costos por token y uso responsable de IA generativa | [`README.md`](curriculum/05-bedrock/README.md), [`prerrequisitos.md`](curriculum/05-bedrock/prerrequisitos.md), [`recursos.md`](curriculum/05-bedrock/recursos.md) |
-| **06 — Braket** | Circuitos, simuladores y fundamentos de computación cuántica | Carpeta reservada para el material del módulo |
+| **06 — Braket** | Superposición, entrelazamiento, simuladores local y SV1, ruido, costos de QPU y limpieza de notebooks | [`README.md`](curriculum/06-braket/README.md), [`prerrequisitos.md`](curriculum/06-braket/prerrequisitos.md), [`recursos.md`](curriculum/06-braket/recursos.md) |
 
 Cada módulo puede incluir una guía principal, prerrequisitos, recursos,
 presentación y código o archivos de apoyo. Las fechas y el estado de cada

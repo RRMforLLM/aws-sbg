@@ -1,0 +1,6 @@
+- [AWS Skill Builder: cursos de Amazon Braket](https://skillbuilder.aws/search?searchText=braket)
+- [Documentación: ¿Qué es Amazon Braket?](https://docs.aws.amazon.com/es_es/braket/latest/developerguide/what-is-braket.html)
+- [Documentación: Conceptos y terminología de Amazon Braket](https://docs.aws.amazon.com/es_es/braket/latest/developerguide/braket-terms.html)
+- [Documentación: Dispositivos y simuladores compatibles con Amazon Braket](https://docs.aws.amazon.com/es_es/braket/latest/developerguide/braket-devices.html)
+- [Ejemplos oficiales de Amazon Braket (GitHub)](https://github.com/amazon-braket/amazon-braket-examples)
+- [Precios de Amazon Braket](https://aws.amazon.com/braket/pricing/)
