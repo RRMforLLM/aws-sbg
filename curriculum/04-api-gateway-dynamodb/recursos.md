@@ -1,0 +1,5 @@
+- [AWS Skill Builder: cursos de Amazon DynamoDB](https://skillbuilder.aws/search?searchText=dynamodb)
+- [AWS Skill Builder: cursos de Amazon API Gateway](https://skillbuilder.aws/search?searchText=api%20gateway)
+- [Documentación: Trabajar con HTTP APIs en API Gateway](https://docs.aws.amazon.com/es_es/apigateway/latest/developerguide/http-api.html)
+- [Documentación: Introducción a DynamoDB](https://docs.aws.amazon.com/es_es/amazondynamodb/latest/developerguide/GettingStartedDynamoDB.html)
+- [Tutorial: API CRUD con Lambda y DynamoDB](https://docs.aws.amazon.com/es_es/apigateway/latest/developerguide/http-api-dynamo-db.html)
