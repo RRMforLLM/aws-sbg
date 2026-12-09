@@ -40,7 +40,7 @@ Si comparten una misma cuenta de AWS entre varios estudiantes, agrega tu identif
 **Desde la consola de AWS (UI)**
 
 * Navega al servicio **Amazon Bedrock**.
-* En el panel izquierdo, da clic en **Model catalog**.
+* En el panel izquierdo, da clic en **Models**.
 * Filtra por el proveedor **Amazon** y abre la tarjeta de **Nova Lite**.
 * Revisa la información del modelo: modalidades de entrada y salida, idiomas, longitud máxima de contexto y regiones disponibles.
 * Copia el **Model ID** (ej. `amazon.nova-lite-v1:0`). Lo usarás en el paso 3.
@@ -51,7 +51,7 @@ Si comparten una misma cuenta de AWS entre varios estudiantes, agrega tu identif
 
 Antes de escribir código, probaremos el modelo directamente en la consola.
 
-* En el panel izquierdo, da clic en **Playgrounds** > **Chat / Text**.
+* En el panel izquierdo, da clic en **Workbench**.
 * Da clic en **Select model**, elige **Amazon** > **Nova Lite** y confirma.
 * Escribe el siguiente prompt y da clic en **Run**:
 
@@ -65,7 +65,7 @@ Explica en 3 oraciones qué es Amazon S3, como si se lo explicaras a un estudian
 
 * Sube **Temperature** a `1` y ejecuta el mismo prompt varias veces. Las respuestas varían más.
 * Baja **Temperature** a `0` y repite. Las respuestas se vuelven casi idénticas.
-* Reduce **Maximum length** (o *Max tokens*) a `30`. La respuesta se corta a la mitad: el modelo dejó de generar al llegar al límite.
+* En **Length** > **Stop sequences**, escribe `.` y da clic en **Add**. Ejecuta el prompt de nuevo: la respuesta termina en la primera oración, porque el modelo deja de generar en cuanto produce esa secuencia. Quita la secuencia antes de continuar.
 
 > **Temperature** controla qué tan "creativo" o aleatorio es el modelo al elegir la siguiente palabra. Para tareas factuales (explicar, extraer datos) conviene un valor bajo; para lluvia de ideas, uno más alto.
 
