@@ -272,16 +272,18 @@ Las peticiones que excedan este límite recibirán un `429 Too Many Requests` si
 
 **Guarda la URL de tu API en una variable**
 
+Reemplaza `<tu-invoke-url>` por el **Invoke URL** completo que copiaste en el paso 5 (ej. `https://abc123xyz.execute-api.us-east-1.amazonaws.com`, sin `/` al final).
+
 ### Linux / WSL / MacOS
 
 ```bash
-export API_URL=https://<tu-invoke-url>.execute-api.us-east-1.amazonaws.com
+export API_URL=<tu-invoke-url>
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
-$env:API_URL = "https://<tu-invoke-url>.execute-api.us-east-1.amazonaws.com"
+$env:API_URL = "<tu-invoke-url>"
 ```
 
 **A. Crear mensajes (`POST`)**
@@ -289,7 +291,7 @@ $env:API_URL = "https://<tu-invoke-url>.execute-api.us-east-1.amazonaws.com"
 ### Linux / WSL / MacOS
 
 ```bash
-curl -s -X POST "$API_URL/mensajes" \
+curl -sS -X POST "$API_URL/mensajes" \
   -H "Content-Type: application/json" \
   -d '{"nombre": "TuNombre", "mensaje": "Hola desde DynamoDB"}'
 ```
@@ -309,7 +311,7 @@ Invoke-RestMethod -Method Post -Uri "$env:API_URL/mensajes" `
 ### Linux / WSL / MacOS
 
 ```bash
-curl -s "$API_URL/mensajes"
+curl -sS "$API_URL/mensajes"
 ```
 
 ### Windows (PowerShell)
@@ -318,14 +320,14 @@ curl -s "$API_URL/mensajes"
 Invoke-RestMethod -Uri "$env:API_URL/mensajes"
 ```
 
-También puedes abrir `https://<tu-invoke-url>/mensajes` directamente en el navegador: las peticiones `GET` son las que hace un navegador al visitar una URL.
+También puedes abrir `<tu-invoke-url>/mensajes` directamente en el navegador: las peticiones `GET` son las que hace un navegador al visitar una URL.
 
 **C. Consultar un mensaje por `id` (`GET`)**
 
 ### Linux / WSL / MacOS
 
 ```bash
-curl -s "$API_URL/mensajes/<id>"
+curl -sS "$API_URL/mensajes/<id>"
 ```
 
 ### Windows (PowerShell)
@@ -341,7 +343,7 @@ Envía un mensaje sin el campo `mensaje`:
 ### Linux / WSL / MacOS
 
 ```bash
-curl -s -i -X POST "$API_URL/mensajes" \
+curl -sS -i -X POST "$API_URL/mensajes" \
   -H "Content-Type: application/json" \
   -d '{"nombre": "TuNombre"}'
 ```
@@ -361,7 +363,7 @@ Invoke-RestMethod -Method Post -Uri "$env:API_URL/mensajes" `
 ### Linux / WSL / MacOS
 
 ```bash
-curl -s -X DELETE "$API_URL/mensajes/<id>"
+curl -sS -X DELETE "$API_URL/mensajes/<id>"
 ```
 
 ### Windows (PowerShell)
