@@ -251,7 +251,7 @@ En el laboratorio anterior, Lambda creó la API automáticamente con una sola ru
 * **Stages**: deja el stage `$default` con **Auto-deploy** activado.
 * Da clic en **Next** > **Create**.
 
-Al terminar, en la vista **Details** de tu API copia el **Invoke URL** (ej. `https://abc123xyz.execute-api.us-east-1.amazonaws.com`).
+Al terminar, en el panel izquierdo ve a **Deploy** > **Stages** y selecciona `$default`. En **Stage details**, copia la **Invoke URL** (ej. `https://abc123xyz.execute-api.us-east-1.amazonaws.com`, sin `/mensajes` al final).
 
 > `{id}` es un **parámetro de ruta**: API Gateway extrae ese segmento de la URL y lo entrega a Lambda en `event['pathParameters']['id']`. El campo `event['routeKey']` (ej. `GET /mensajes/{id}`) es lo que usa nuestro código para decidir qué hacer.
 
