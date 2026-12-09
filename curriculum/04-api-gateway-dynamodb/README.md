@@ -412,7 +412,7 @@ Este laboratorio involucra **cinco** recursos independientes. Eliminar uno no el
 
 **D. Eliminar los logs en CloudWatch (Almacenamiento de logs):**
 
-* Navega a **CloudWatch** > **Logs** > **Log groups**.
+* Navega a **CloudWatch** > **Logs** > **Log Management**.
 * Selecciona `/aws/lambda/sbg-uach-mensajes-api`.
 * Da clic en **Actions** > **Delete log group(s)** y confirma.
 
@@ -424,7 +424,7 @@ Este laboratorio involucra **cinco** recursos independientes. Eliminar uno no el
 
 **Verificar que no queden recursos huérfanos**
 
-* **API Gateway**, **Lambda**, **IAM > Roles**, **CloudWatch > Log groups** y **DynamoDB > Tables** no deberían mostrar ningún recurso con el prefijo `sbg-uach-mensajes`.
+* **API Gateway**, **Lambda**, **IAM > Roles**, **CloudWatch > Log Management** y **DynamoDB > Tables** no deberían mostrar ningún recurso con el prefijo `sbg-uach-mensajes`.
 
 ## Recomendaciones de seguridad
 
