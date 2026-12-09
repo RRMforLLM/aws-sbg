@@ -43,7 +43,7 @@ Si comparten una misma cuenta de AWS entre varios estudiantes, agrega tu identif
 * En el panel izquierdo, da clic en **Models**.
 * Filtra por el proveedor **Amazon** y abre la tarjeta de **Nova Lite**.
 * Revisa la información del modelo: modalidades de entrada y salida, idiomas, longitud máxima de contexto y regiones disponibles.
-* Copia el **Model ID** (ej. `amazon.nova-lite-v1:0`). Lo usarás en el paso 3.
+* Copia el **Model ID** (ej. `amazon.nova-lite-v1:0`). Lo usarás en el paso 4.
 
 > **Acceso a modelos:** los modelos de Amazon (Nova) están disponibles por defecto. Algunos modelos de terceros (ej. Anthropic) pueden pedir que llenes un formulario de caso de uso la primera vez que los invocas. Si la consola te muestra un aviso de **Request access** o **Model access** para Nova Lite, complétalo antes de continuar.
 
@@ -248,7 +248,7 @@ El rol de la función solo puede escribir logs. Le daremos permiso para invocar 
 * **Stages**: deja el stage `$default` con **Auto-deploy** activado.
 * Da clic en **Next** > **Create**.
 
-Copia el **Invoke URL** de la vista **Details** de tu API.
+Al terminar, en el panel izquierdo ve a **Deploy** > **Stages** y selecciona `$default`. En **Stage details**, copia el **Invoke URL** (ej. `https://abc123xyz.execute-api.us-east-1.amazonaws.com`, sin `/preguntar` al final).
 
 **Limitación de solicitudes (Throttling)**
 
@@ -265,16 +265,18 @@ Cada petición a esta API consume tokens con costo. Un límite estricto es todav
 
 **Guarda la URL de tu API en una variable**
 
+Reemplaza `<tu-invoke-url>` por el **Invoke URL** completo que copiaste en el paso 6 (ej. `https://abc123xyz.execute-api.us-east-1.amazonaws.com`, sin `/` al final).
+
 ### Linux / WSL / MacOS
 
 ```bash
-export API_URL=https://<tu-invoke-url>.execute-api.us-east-1.amazonaws.com
+export API_URL=<tu-invoke-url>
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
-$env:API_URL = "https://<tu-invoke-url>.execute-api.us-east-1.amazonaws.com"
+$env:API_URL = "<tu-invoke-url>"
 ```
 
 **Haz tu primera pregunta**
@@ -282,7 +284,7 @@ $env:API_URL = "https://<tu-invoke-url>.execute-api.us-east-1.amazonaws.com"
 ### Linux / WSL / MacOS
 
 ```bash
-curl -s -X POST "$API_URL/preguntar" \
+curl -sS -X POST "$API_URL/preguntar" \
   -H "Content-Type: application/json" \
   -d '{"pregunta": "¿Cuál es la diferencia entre EC2 y Lambda?"}'
 ```
@@ -302,7 +304,7 @@ Invoke-RestMethod -Method Post -Uri "$env:API_URL/preguntar" `
 ### Linux / WSL / MacOS
 
 ```bash
-curl -s -i -X POST "$API_URL/preguntar" \
+curl -sS -i -X POST "$API_URL/preguntar" \
   -H "Content-Type: application/json" \
   -d '{"pregunta": "¿Qué es S3?", "temperatura": 5}'
 ```
