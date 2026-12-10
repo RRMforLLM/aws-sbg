@@ -411,13 +411,13 @@ Bedrock no tiene recursos que eliminar en este laboratorio: los modelos bajo dem
 
 **D. Eliminar los logs en CloudWatch (Almacenamiento de logs):**
 
-* Navega a **CloudWatch** > **Logs** > **Log groups**.
+* Navega a **CloudWatch** > **Logs** > **Log Management**.
 * Selecciona `/aws/lambda/sbg-uach-asistente`.
 * Da clic en **Actions** > **Delete log group(s)** y confirma.
 
 **Verificar que no queden recursos huérfanos**
 
-* **API Gateway**, **Lambda**, **IAM > Roles** y **CloudWatch > Log groups** no deberían mostrar ningún recurso con el prefijo `sbg-uach-asistente`.
+* **API Gateway**, **Lambda**, **IAM > Roles** y **CloudWatch > Log Management** no deberían mostrar ningún recurso con el prefijo `sbg-uach-asistente`.
 
 ## Recomendaciones de seguridad y uso responsable
 
