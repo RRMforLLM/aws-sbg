@@ -27,7 +27,8 @@ aws-sbg/
 │   ├── math-club/
 │   └── videogame-club/
 ├── workshops/                        # Talleres temáticos
-│   └── amplify-s3-space-talk/
+│   ├── amplify-s3-space-talk/
+│   └── minecraft-api-wars/
 └── meetups/                          # Material de encuentros
     └── 2026-10/
 ```
@@ -84,6 +85,13 @@ el taller [`README.md`](workshops/amplify-s3-space-talk/README.md) de ingestión
 de archivos grandes con **Next.js, AWS Amplify y Amazon S3**. El flujo usa una
 API para generar URLs prefirmadas y una subida `PUT` directa a S3, incluyendo
 configuración de IAM, CORS, CloudTrail y limpieza.
+
+[`workshops/minecraft-api-wars/`](workshops/minecraft-api-wars/) contiene el
+taller [`README.md`](workshops/minecraft-api-wars/README.md) de la parte de AWS
+del evento **Minecraft API Wars**: una REST API en **API Gateway** con API keys
+y planes de uso por equipo, una **Lambda** que valida las órdenes y las reenvía
+al puente de Mineflayer, el estado de cada equipo en **DynamoDB** y la
+proyección en vivo con **CloudWatch Live Tail**.
 
 ## Meetups
 
