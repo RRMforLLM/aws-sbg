@@ -8,7 +8,7 @@ Esta guía cubre exclusivamente la preparación del entorno y el cumplimiento de
 
 Inicia sesión en la consola desde tu navegador:
 
-```
+```text
 https://console.aws.amazon.com
 ```
 
@@ -21,7 +21,7 @@ https://console.aws.amazon.com
 
 ## 2. Selección de Región
 
-En la esquina superior derecha de la consola, junto a tu nombre, selecciona:
+En la esquina superior derecha de la consola, junto a tu nombre, asegúrate de seleccionar:
 
 ```text
 United States (N. Virginia) us-east-1
@@ -33,7 +33,7 @@ United States (N. Virginia) us-east-1
 
 Entra al servicio **EC2** desde la barra de búsqueda de la consola o directamente con:
 
-```
+```text
 https://us-east-1.console.aws.amazon.com/ec2/home?region=us-east-1
 ```
 
@@ -45,8 +45,8 @@ https://us-east-1.console.aws.amazon.com/ec2/home?region=us-east-1
 
 Abre la URL cruda del archivo en una pestaña de tu navegador:
 
-```
-https://raw.githubusercontent.com/RRMforLLM/aws-sbg/refs/heads/beta/labs/septiembre/roulette.html
+```text
+https://raw.githubusercontent.com/RRMforLLM/aws-sbg/refs/heads/main/curriculum/02-ec2-hosting/roulette.html
 ```
 
 **Resultado esperado:** Se muestra el código HTML en texto plano. Si aparece `404: Not Found`, avisa al instructor antes de iniciar.
@@ -58,6 +58,6 @@ https://raw.githubusercontent.com/RRMforLLM/aws-sbg/refs/heads/beta/labs/septiem
 Marca cada casilla antes de iniciar el **Paso 1** del laboratorio:
 
 * [ ] Inicias sesión en la consola de AWS sin avisos pendientes de registro.
-* [ ] La región seleccionada es `us-east-1` (N. Virginia).
+* [ ] La región seleccionada es explícitamente `us-east-1` (N. Virginia).
 * [ ] El dashboard de EC2 carga sin errores de autorización.
 * [ ] La URL cruda de `roulette.html` muestra el código HTML.
