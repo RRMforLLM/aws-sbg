@@ -4,10 +4,10 @@
 
 En octubre creamos una función Lambda que generaba una página distinta en cada petición. Pero esa función tenía amnesia: al terminar la ejecución, todo lo que procesó desaparecía. Las aplicaciones reales necesitan **recordar** (usuarios, pedidos, mensajes, puntajes) y exponer esos datos mediante una **API** con rutas y métodos bien definidos.
 
-En este laboratorio construiremos un **muro de mensajes** con la arquitectura serverless más común de la industria:
+En este laboratorio construiremos un **muro de mensajes**, con su propia página de chat, usando la arquitectura serverless más común de la industria:
 
 ```text
-Cliente (navegador / curl)
+Clientes (chat en el navegador / curl / otras APIs)
         ↓  HTTPS
 Amazon API Gateway (HTTP API)  →  rutas GET / POST / DELETE
         ↓
@@ -16,7 +16,9 @@ AWS Lambda (Python)            →  validación y lógica de negocio
 Amazon DynamoDB                →  almacenamiento persistente NoSQL
 ```
 
-Ninguna de estas capas tiene un servidor encendido esperando tráfico: pagas por petición, por milisegundo de ejecución y por lectura/escritura en la base de datos.
+Ninguna de estas capas tiene un servidor encendido esperando tráfico: pagas por petición, por milisegundo de ejecución y por lectura/escritura en la base de datos. A diferencia del laboratorio de EC2, no necesitamos una instancia para publicar la página: la misma función Lambda la entrega.
+
+Al final, **tu API participará en el sorteo de la sesión**: otra API la verificará y, si ganas, te avisará escribiendo directamente en tu chat.
 
 ## Requisitos previos
 
@@ -67,12 +69,12 @@ arn:aws:dynamodb:us-east-1:123456789012:table/sbg-uach-mensajes
 * En **Permissions**, deja la opción por defecto **Create a new role with basic Lambda permissions**. Este rol solo permite escribir logs en CloudWatch; **todavía no tiene acceso a DynamoDB**.
 * Da clic en **Create function**.
 
-### 3 - Inyección del código fuente y variable de entorno
+### 3 - Inyección del código fuente, página del chat y variable de entorno
 
 **Código**
 
 * En la sección **Code source**, abre el archivo `lambda_function.py`.
-* Reemplaza todo el contenido con el siguiente código. La función recibe la petición de API Gateway, identifica la ruta solicitada, valida los datos y lee o escribe en DynamoDB.
+* Reemplaza todo el contenido con el siguiente código. La función recibe la petición de API Gateway, identifica la ruta solicitada, valida los datos y lee o escribe en DynamoDB. La ruta `GET /` devuelve la página del chat en lugar de JSON.
 
 ```python
 import base64
@@ -88,6 +90,7 @@ table = boto3.resource('dynamodb').Table(TABLE_NAME)
 
 MAX_NOMBRE = 50
 MAX_MENSAJE = 280
+MAX_LISTADO = 50
 
 
 def respuesta(status, cuerpo):
@@ -95,6 +98,17 @@ def respuesta(status, cuerpo):
         'statusCode': status,
         'headers': {'Content-Type': 'application/json; charset=utf-8'},
         'body': json.dumps(cuerpo, ensure_ascii=False),
+    }
+
+
+def servir_pagina():
+    ruta = os.path.join(os.path.dirname(__file__), 'index.html')
+    with open(ruta, encoding='utf-8') as f:
+        html = f.read()
+    return {
+        'statusCode': 200,
+        'headers': {'Content-Type': 'text/html; charset=utf-8'},
+        'body': html,
     }
 
 
@@ -137,8 +151,18 @@ def crear_mensaje(event):
 
 
 def listar_mensajes():
-    resultado = table.scan(Limit=50)
-    items = sorted(resultado.get('Items', []), key=lambda i: i['fecha'], reverse=True)
+    # Scan devuelve los elementos sin orden y en páginas: leemos todas y nos quedamos con los más recientes.
+    items = []
+    kwargs = {}
+    while True:
+        resultado = table.scan(**kwargs)
+        items.extend(resultado.get('Items', []))
+        if 'LastEvaluatedKey' not in resultado:
+            break
+        kwargs['ExclusiveStartKey'] = resultado['LastEvaluatedKey']
+
+    items.sort(key=lambda i: i['fecha'], reverse=True)
+    items = items[:MAX_LISTADO]
     return respuesta(200, {'total': len(items), 'mensajes': items})
 
 
@@ -168,6 +192,8 @@ def lambda_handler(event, context):
     print(json.dumps({'ruta': ruta, 'parametros': path_params}))
 
     try:
+        if ruta == 'GET /':
+            return servir_pagina()
         if ruta == 'GET /mensajes':
             return listar_mensajes()
         if ruta == 'POST /mensajes':
@@ -182,7 +208,19 @@ def lambda_handler(event, context):
         return respuesta(500, {'error': 'Error interno del servidor.'})
 ```
 
+**Página del chat**
+
+La página es un archivo HTML que vive junto al código de la función. Lambda lo lee y lo devuelve cuando alguien visita la ruta `GET /`.
+
+* En el explorador de archivos del editor (panel izquierdo de **Code source**), da clic derecho sobre la carpeta de la función y selecciona **New File**.
+* Nombra el archivo `index.html`. Debe quedar al mismo nivel que `lambda_function.py`.
+* Abre [chat/index.html](chat/index.html) en GitHub, copia todo su contenido (botón **Copy raw file**) y pégalo en el archivo nuevo.
+
+**Guarda ambos archivos**
+
 * Da clic en **Deploy** para guardar los cambios.
+
+> **¿Por qué la página está en Lambda y no en un servidor?** El HTML es solo texto: la función lo entrega como cualquier otra respuesta, cambiando el encabezado `Content-Type` a `text/html`. Como la página y la API comparten el mismo dominio, el navegador permite que el JavaScript de la página llame a `/mensajes` sin configurar CORS.
 
 **Variable de entorno**
 
@@ -242,6 +280,7 @@ En el laboratorio anterior, Lambda creó la API automáticamente con una sola ru
 
 | Method | Resource path | Propósito |
 | --- | --- | --- |
+| `GET` | `/` | Página del chat |
 | `GET` | `/mensajes` | Listar mensajes |
 | `POST` | `/mensajes` | Crear un mensaje |
 | `GET` | `/mensajes/{id}` | Consultar un mensaje |
@@ -336,29 +375,26 @@ curl -sS "$API_URL/mensajes/<id>"
 Invoke-RestMethod -Uri "$env:API_URL/mensajes/<id>"
 ```
 
-**D. Probar la validación**
+### 8 - Tu chat en el navegador
 
-Envía un mensaje sin el campo `mensaje`:
+Hasta ahora usaste la API "a mano". Una aplicación real es solo otro cliente que hace exactamente las mismas peticiones.
 
-### Linux / WSL / MacOS
+* Abre `<tu-invoke-url>` en el navegador (sin `/mensajes`). Se carga la página del chat que Lambda entregó con la ruta `GET /`.
+* **Los mensajes que creaste con `curl` ya están ahí**: la terminal y el navegador son dos clientes distintos de la misma API y la misma tabla.
+* Escribe tu nombre y envía un par de mensajes. En el panel **Peticiones a tu API** verás cada petición con su método, ruta y código de estado (ej. `POST /mensajes → 201`).
+* Abre la misma URL en tu celular o compártela con la persona a tu lado: sus mensajes aparecerán en tu pantalla en unos segundos. La página consulta `GET /mensajes` cada 5 segundos.
 
-```bash
-curl -sS -i -X POST "$API_URL/mensajes" \
-  -H "Content-Type: application/json" \
-  -d '{"nombre": "TuNombre"}'
-```
+**A. Probar la validación**
 
-### Windows (PowerShell)
+* Deja el mensaje vacío (o escribe solo espacios) y da clic en **Enviar**.
+* En el panel aparece `POST /mensajes → 400` con el error `Los campos "nombre" y "mensaje" son obligatorios.`.
 
-```powershell
-Invoke-RestMethod -Method Post -Uri "$env:API_URL/mensajes" `
-  -ContentType "application/json" `
-  -Body '{"nombre": "TuNombre"}'
-```
+La página no valida nada a propósito: aunque la interfaz lo impidiera, cualquiera puede llamar a la API directamente con `curl`. **Nunca confíes en los datos que envía el cliente**: la validación vive en el backend.
 
-(Verifica que el resultado sea un `400 Bad Request` con el error `Los campos "nombre" y "mensaje" son obligatorios.`. En PowerShell se muestra como una excepción en rojo; es el comportamiento esperado. **Nunca confíes en los datos que envía el cliente**: la validación vive en el backend.)
+**B. Eliminar un mensaje (`DELETE`)**
 
-**E. Eliminar un mensaje (`DELETE`)**
+* Da clic en la `×` de cualquier mensaje. En el panel aparece `DELETE /mensajes/… → 200` y el mensaje desaparece.
+* Ahora repite con `curl` el `DELETE` del `id` que copiaste en el paso 7 (si ya lo borraste desde el chat, recibirás `404 Mensaje no encontrado.`):
 
 ### Linux / WSL / MacOS
 
@@ -372,9 +408,16 @@ curl -sS -X DELETE "$API_URL/mensajes/<id>"
 Invoke-RestMethod -Method Delete -Uri "$env:API_URL/mensajes/<id>"
 ```
 
-(Repite el mismo comando: la segunda vez deberías recibir `404 Mensaje no encontrado.`)
+> Observa que **cualquier persona con tu URL puede borrar tus mensajes**. Más adelante, en las recomendaciones de seguridad, verás cómo se resuelve esto en producción.
 
-### 8 - Verificar la persistencia en DynamoDB
+**C. Provocar el throttling (opcional)**
+
+* Da clic en **Enviar** muchas veces seguidas lo más rápido que puedas.
+* Tras unas cuantas peticiones verás `429` en el panel: API Gateway las rechazó por el límite del paso 6, sin ejecutar Lambda ni tocar DynamoDB.
+
+> **Seguridad en la página:** el chat muestra cada mensaje como texto (`textContent`), nunca como HTML. Prueba enviar `<b>hola</b>`: se ve literal. Si la página usara `innerHTML`, cualquiera podría inyectar código en el navegador de quienes lean el muro (*Cross-Site Scripting*, XSS).
+
+### 9 - Verificar la persistencia en DynamoDB
 
 * Regresa a la consola de **DynamoDB** > **Tables** > `sbg-uach-mensajes`.
 * Da clic en **Explore table items**.
@@ -382,7 +425,7 @@ Invoke-RestMethod -Method Delete -Uri "$env:API_URL/mensajes/<id>"
 
 A diferencia del laboratorio de Lambda, estos datos **sobreviven** entre ejecuciones: la función puede terminar, escalar a cero o reiniciarse y los mensajes siguen ahí.
 
-### 9 - Auditoría de ejecución en CloudWatch
+### 10 - Auditoría de ejecución en CloudWatch
 
 * Regresa a tu función Lambda > pestaña **Monitor** > **View CloudWatch logs**.
 * Entra al *Log stream* más reciente.
@@ -390,7 +433,55 @@ A diferencia del laboratorio de Lambda, estos datos **sobreviven** entre ejecuci
 
 > **Si alguna petición devolvió `500 Error interno del servidor`**, busca la línea que empieza con `ERROR:` en los logs. El caso más común es `AccessDeniedException`: significa que la política del paso 4 no se creó o tiene un ARN incorrecto. Esta separación (mensaje genérico al cliente, detalle en los logs) evita filtrar información interna a usuarios externos.
 
-### 10 - Limpieza de recursos (Prevención de cobros huérfanos)
+### 11 - Sorteo: tu API contra la API del sorteo
+
+> **No elimines tus recursos todavía.** El sorteo llama a tu API para verificar que funciona y, si ganas, para avisarte. Haz la limpieza del paso 12 cuando termine.
+
+Quien imparte la sesión desplegó otra API con esta misma arquitectura (ver [sorteo/](sorteo/README.md)) y la está proyectando. Para participar, tu API se registra enviando su propia Invoke URL. Antes de aceptarte, la API del sorteo hace `GET /mensajes` y `GET /` a **tu** API: si alguna falla, te dirá cuál.
+
+**Guarda la URL del sorteo** (está en el proyector):
+
+### Linux / WSL / MacOS
+
+```bash
+export SORTEO_URL=<url-del-sorteo>
+```
+
+### Windows (PowerShell)
+
+```powershell
+$env:SORTEO_URL = "<url-del-sorteo>"
+```
+
+**Regístrate** (cambia `TuNombre`; `API_URL` es la variable que guardaste en el paso 7):
+
+### Linux / WSL / MacOS
+
+```bash
+curl -sS -X POST "$SORTEO_URL/participantes" \
+  -H "Content-Type: application/json" \
+  -d "{\"nombre\": \"TuNombre\", \"api_url\": \"$API_URL\"}"
+```
+
+### Windows (PowerShell)
+
+```powershell
+$cuerpo = @{ nombre = "TuNombre"; api_url = $env:API_URL } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "$env:SORTEO_URL/participantes" `
+  -ContentType "application/json; charset=utf-8" `
+  -Body ([System.Text.Encoding]::UTF8.GetBytes($cuerpo))
+```
+
+| Respuesta | Significado |
+| --- | --- |
+| `201` | ¡Listo! Tu nombre aparece en el proyector. |
+| `409` | Tu API ya estaba registrada. |
+| `422` | Tu API no pasó la verificación. El error indica qué ruta falló: revisa el paso 5 (rutas) y el paso 3 (`index.html`), y vuelve a intentar. |
+| `400` | El cuerpo está incompleto o `api_url` no es una Invoke URL (revisa que `API_URL` tenga valor). |
+
+**Deja tu chat abierto.** Cuando se sortee, la API del sorteo enviará un `POST /mensajes` a la API del ganador. Si ganas, el aviso aparecerá en tu chat como un mensaje de `AWS SBG`: dos APIs independientes comunicándose sin que nadie toque una terminal.
+
+### 12 - Limpieza de recursos (Prevención de cobros huérfanos)
 
 Este laboratorio involucra **cinco** recursos independientes. Eliminar uno no elimina los demás.
 
@@ -434,6 +525,8 @@ Este laboratorio involucra **cinco** recursos independientes. Eliminar uno no el
   - Otorga a cada función solo las acciones de DynamoDB que usa y solo sobre las tablas que necesita. Evita `dynamodb:*` y `"Resource": "*"`.
 - **Validación de entrada**
   - Valida tipo, presencia y longitud de cada campo en el backend. API Gateway y Lambda reciben exactamente lo que el cliente decida enviar.
+- **Contenido generado por usuarios**
+  - Muestra los datos que escriben los usuarios como texto (`textContent`), nunca como HTML (`innerHTML`). De lo contrario, un mensaje malicioso podría ejecutar código en el navegador de quien lo lea (XSS).
 - **Limitación de solicitudes y costos**
   - Configura *throttling* en cada stage y, si la API es pública, considera AWS WAF. Agrega alertas de AWS Budgets para detectar uso anómalo.
 - **Diseño de acceso a datos**

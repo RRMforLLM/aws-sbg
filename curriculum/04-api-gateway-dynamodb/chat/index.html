@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Muro de mensajes · AWS SBG</title>
+    <style>
+        :root {
+            --tinta: #232F3E; --naranja: #FF9900; --fondo: #f0f2f5; --borde: #d9dde3;
+            --suave: #5f6b7a; --ok: #1d8102; --aviso: #b7791f; --error: #d13212;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; height: 100vh; display: flex; flex-direction: column;
+            font-family: Arial, Helvetica, sans-serif; background: var(--fondo); color: var(--tinta);
+        }
+        header {
+            background: var(--tinta); color: white; padding: 14px 20px;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+        }
+        header h1 { margin: 0; font-size: 20px; }
+        header h1 span { color: var(--naranja); }
+        #estado { font-size: 13px; color: #c8d0da; }
+
+        main {
+            flex: 1; min-height: 0; padding: 16px; gap: 16px;
+            display: grid; grid-template-columns: 1fr 340px;
+        }
+        .panel {
+            background: white; border-radius: 12px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+            display: flex; flex-direction: column; min-height: 0;
+        }
+
+        #mensajes { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+        .vacio { margin: auto; color: var(--suave); text-align: center; }
+        .burbuja {
+            max-width: 75%; align-self: flex-start; padding: 10px 12px;
+            background: #eef1f5; border-radius: 12px 12px 12px 4px;
+        }
+        .burbuja.mia { align-self: flex-end; background: #fff4e0; border-radius: 12px 12px 4px 12px; }
+        .burbuja.sistema { align-self: center; background: var(--tinta); color: white; text-align: center; }
+        .meta { font-size: 12px; color: var(--suave); margin-bottom: 4px; display: flex; gap: 8px; align-items: baseline; }
+        .autor { font-weight: bold; color: var(--tinta); }
+        .burbuja.sistema .meta { color: #c8d0da; }
+        .burbuja.sistema .autor { color: var(--naranja); }
+        .texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+        .borrar {
+            margin-left: auto; border: none; background: none; cursor: pointer;
+            color: var(--suave); font-size: 16px; line-height: 1; padding: 0 2px;
+        }
+        .borrar:hover { color: var(--error); }
+
+        form {
+            border-top: 1px solid var(--borde); padding: 12px;
+            display: grid; grid-template-columns: 160px 1fr auto; gap: 8px; align-items: start;
+        }
+        input, textarea { font: inherit; padding: 10px; border: 1px solid var(--borde); border-radius: 8px; width: 100%; }
+        textarea { resize: none; height: 44px; }
+        #contador { display: block; font-size: 12px; color: var(--suave); text-align: right; margin-top: 2px; }
+        #contador.excedido { color: var(--error); font-weight: bold; }
+        button[type=submit] {
+            height: 44px; padding: 0 20px; border: none; border-radius: 8px; cursor: pointer;
+            background: var(--naranja); color: var(--tinta); font-weight: bold; font-size: 15px;
+        }
+        button[type=submit]:disabled { opacity: 0.6; cursor: wait; }
+
+        #registro h2 { margin: 0; padding: 14px 16px 4px; font-size: 16px; }
+        #registro p { margin: 0; padding: 0 16px 10px; font-size: 12px; color: var(--suave); border-bottom: 1px solid var(--borde); }
+        #peticiones { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+        .peticion { padding: 8px 16px; border-bottom: 1px solid #f0f2f5; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+        .peticion .codigo { font-weight: bold; }
+        .c2 { color: var(--ok); } .c4 { color: var(--aviso); } .c5, .c0 { color: var(--error); }
+        .peticion .detalle { font-family: Arial, sans-serif; font-size: 12px; color: var(--suave); margin-top: 2px; }
+
+        @media (max-width: 800px) {
+            main { grid-template-columns: 1fr; grid-template-rows: 1fr 180px; padding: 8px; gap: 8px; }
+            form { grid-template-columns: 1fr auto; }
+            #nombre { grid-column: 1 / -1; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Muro de mensajes <span>AWS SBG</span></h1>
+        <div id="estado">Conectando…</div>
+    </header>
+
+    <main>
+        <section class="panel">
+            <div id="mensajes"></div>
+            <form id="formulario">
+                <input id="nombre" placeholder="Tu nombre" autocomplete="nickname">
+                <div>
+                    <textarea id="mensaje" placeholder="Escribe un mensaje (Enter para enviar)"></textarea>
+                    <span id="contador">0/280</span>
+                </div>
+                <button type="submit" id="enviar">Enviar</button>
+            </form>
+        </section>
+
+        <section class="panel" id="registro">
+            <h2>Peticiones a tu API</h2>
+            <p>Cada acción de esta página es una petición HTTP a API Gateway. La consulta automática de
+               <code>GET /mensajes</code> cada 5 s solo aparece aquí si falla.</p>
+            <ol id="peticiones"></ol>
+        </section>
+    </main>
+
+    <script>
+        // La página y la API comparten dominio: las rutas relativas llegan a tu misma API.
+        const RUTA = 'mensajes';
+        const SONDEO_MS = 5000;
+        const MAX_MENSAJE = 280;
+        const MAX_REGISTRO = 40;
+        const REMITENTE_SISTEMA = 'AWS SBG';
+
+        const lista = document.getElementById('mensajes');
+        const formulario = document.getElementById('formulario');
+        const campoNombre = document.getElementById('nombre');
+        const campoMensaje = document.getElementById('mensaje');
+        const contador = document.getElementById('contador');
+        const botonEnviar = document.getElementById('enviar');
+        const estado = document.getElementById('estado');
+        const peticiones = document.getElementById('peticiones');
+
+        let ultimaFirma = null;
+
+        campoNombre.value = localStorage.getItem('sbg-nombre') || '';
+        campoNombre.addEventListener('input', () => {
+            localStorage.setItem('sbg-nombre', campoNombre.value);
+            ultimaFirma = null; // vuelve a pintar para marcar "mis" mensajes
+            cargar();
+        });
+
+        function anotar(metodo, ruta, codigo, ms, datos) {
+            const li = document.createElement('li');
+            li.className = 'peticion';
+
+            const linea = document.createElement('div');
+            const rutaCorta = '/' + ruta.replace(/[0-9a-f-]{36}/, (id) => id.slice(0, 8) + '…');
+            const etiqueta = document.createElement('span');
+            etiqueta.className = 'codigo c' + String(codigo)[0];
+            etiqueta.textContent = codigo || 'ERR';
+            linea.append(`${metodo} ${rutaCorta} → `, etiqueta, ` (${ms} ms)`);
+            li.appendChild(linea);
+
+            let detalle = datos && datos.error;
+            if (codigo === 0) detalle = 'Sin conexión con la API.';
+            if (codigo === 429) detalle = 'Too Many Requests: el throttling de API Gateway frenó la petición.';
+            if (detalle) {
+                const extra = document.createElement('div');
+                extra.className = 'detalle';
+                extra.textContent = detalle;
+                li.appendChild(extra);
+            }
+
+            peticiones.prepend(li);
+            while (peticiones.children.length > MAX_REGISTRO) peticiones.lastChild.remove();
+        }
+
+        async function llamar(metodo, ruta, cuerpo, registrar = true) {
+            const inicio = performance.now();
+            let codigo = 0;
+            let datos = null;
+            try {
+                const r = await fetch(ruta, {
+                    method: metodo,
+                    headers: cuerpo ? { 'Content-Type': 'application/json' } : {},
+                    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+                });
+                codigo = r.status;
+                datos = await r.json().catch(() => null);
+            } catch (e) {
+                codigo = 0;
+            }
+            const ms = Math.round(performance.now() - inicio);
+            const ok = codigo >= 200 && codigo < 300;
+            if (registrar || !ok) anotar(metodo, ruta, codigo, ms, datos);
+            return { codigo, ok, datos };
+        }
+
+        function crearBurbuja(m) {
+            const burbuja = document.createElement('div');
+            burbuja.className = 'burbuja';
+            if (m.nombre === REMITENTE_SISTEMA) burbuja.classList.add('sistema');
+            else if (m.nombre === campoNombre.value.trim()) burbuja.classList.add('mia');
+
+            const meta = document.createElement('div');
+            meta.className = 'meta';
+            const autor = document.createElement('span');
+            autor.className = 'autor';
+            autor.textContent = m.nombre;
+            const hora = document.createElement('span');
+            hora.textContent = new Date(m.fecha).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+            const borrar = document.createElement('button');
+            borrar.className = 'borrar';
+            borrar.title = `DELETE /mensajes/${m.id}`;
+            borrar.textContent = '×';
+            borrar.addEventListener('click', () => eliminar(m.id));
+            meta.append(autor, hora, borrar);
+
+            // textContent (no innerHTML): el texto del usuario nunca se interpreta como HTML.
+            const texto = document.createElement('div');
+            texto.className = 'texto';
+            texto.textContent = m.mensaje;
+
+            burbuja.append(meta, texto);
+            return burbuja;
+        }
+
+        function pintar(mensajes) {
+            const firma = JSON.stringify(mensajes);
+            if (firma === ultimaFirma) return;
+            const primeraVez = ultimaFirma === null;
+            ultimaFirma = firma;
+
+            const alFinal = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 80;
+            lista.replaceChildren();
+
+            if (mensajes.length === 0) {
+                const vacio = document.createElement('div');
+                vacio.className = 'vacio';
+                vacio.textContent = 'Aún no hay mensajes. ¡Escribe el primero!';
+                lista.appendChild(vacio);
+                return;
+            }
+            // La API los devuelve del más nuevo al más viejo; en un chat el más nuevo va abajo.
+            [...mensajes].reverse().forEach((m) => lista.appendChild(crearBurbuja(m)));
+            if (alFinal || primeraVez) lista.scrollTop = lista.scrollHeight;
+        }
+
+        async function cargar(registrar = false) {
+            const r = await llamar('GET', RUTA, null, registrar);
+            if (r.ok && r.datos) {
+                pintar(r.datos.mensajes || []);
+                estado.textContent = `Actualizado ${new Date().toLocaleTimeString('es-MX')} · ${r.datos.total} mensajes`;
+            } else {
+                estado.textContent = `Error al consultar la API (${r.codigo || 'sin conexión'})`;
+            }
+        }
+
+        async function eliminar(id) {
+            await llamar('DELETE', `${RUTA}/${encodeURIComponent(id)}`);
+            cargar();
+        }
+
+        // Sin validación en el navegador a propósito: así ves cómo responde el backend (400).
+        formulario.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            botonEnviar.disabled = true;
+            const r = await llamar('POST', RUTA, { nombre: campoNombre.value, mensaje: campoMensaje.value });
+            if (r.ok) {
+                campoMensaje.value = '';
+                actualizarContador();
+            }
+            botonEnviar.disabled = false;
+            campoMensaje.focus();
+            cargar();
+        });
+
+        campoMensaje.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                formulario.requestSubmit();
+            }
+        });
+
+        function actualizarContador() {
+            const n = campoMensaje.value.length;
+            contador.textContent = `${n}/${MAX_MENSAJE}`;
+            contador.classList.toggle('excedido', n > MAX_MENSAJE);
+        }
+        campoMensaje.addEventListener('input', actualizarContador);
+
+        // Solo consulta mientras la pestaña está visible: menos peticiones, menos costo.
+        setInterval(() => { if (!document.hidden) cargar(); }, SONDEO_MS);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+        cargar(true);
+    </script>
+</body>
+</html>

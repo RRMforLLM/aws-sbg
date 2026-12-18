@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteo AWS SBG</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root { --tinta: #232F3E; --naranja: #FF9900; --fondo: #f0f2f5; --suave: #5f6b7a; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+            font-family: Arial, Helvetica, sans-serif; background: var(--fondo); color: var(--tinta);
+        }
+        header { background: var(--tinta); color: white; padding: 24px 32px; }
+        header h1 { margin: 0 0 14px; font-size: 40px; font-weight: 900; letter-spacing: 1px; }
+        header h1 span { color: var(--naranja); }
+        .instrucciones { font-size: 18px; color: #c8d0da; line-height: 1.6; }
+        .instrucciones code {
+            background: rgba(255, 255, 255, 0.1); color: white; padding: 3px 8px; border-radius: 6px;
+            font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 20px; word-break: break-all;
+        }
+
+        main { flex: 1; padding: 28px 32px; }
+        #contador { font-size: 22px; font-weight: bold; margin-bottom: 20px; }
+        #contador span { color: var(--naranja); font-size: 30px; }
+        #fichas { display: flex; flex-wrap: wrap; gap: 14px; }
+        .ficha {
+            background: white; border-radius: 14px 14px 14px 4px; padding: 14px 20px;
+            font-size: 22px; font-weight: bold; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+            transition: opacity 0.35s ease, transform 0.35s ease, filter 0.35s ease;
+            animation: llegar 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .ficha.fuera { opacity: 0.12; transform: scale(0.85); filter: grayscale(1); }
+        .ficha.ganador { background: var(--naranja); }
+        .ficha.sin_respuesta { opacity: 0.35; text-decoration: line-through; }
+        .ficha.finalista { transform: scale(1.3); background: var(--naranja); box-shadow: 0 8px 30px rgba(255, 153, 0, 0.5); }
+        @keyframes llegar { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .vacio { color: var(--suave); font-size: 20px; }
+
+        footer { padding: 20px 32px; display: flex; align-items: center; gap: 20px; }
+        #sortear {
+            background: var(--naranja); color: var(--tinta); border: none; border-radius: 10px;
+            padding: 18px 60px; font-size: 24px; font-weight: 900; cursor: pointer; transition: transform 0.1s;
+        }
+        #sortear:hover { transform: scale(1.04); }
+        #sortear:disabled { opacity: 0.5; cursor: default; transform: none; }
+        #estado { font-size: 18px; color: var(--suave); }
+
+        #overlay {
+            position: fixed; inset: 0; background: rgba(240, 242, 245, 0.88); backdrop-filter: blur(5px);
+            display: flex; justify-content: center; align-items: center; z-index: 100;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+        }
+        #overlay.show { opacity: 1; pointer-events: all; }
+        .tarjeta { text-align: center; max-width: 900px; padding: 20px; transform: scale(0.5); transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        #overlay.show .tarjeta { transform: scale(1); }
+        .tarjeta h2 { margin: 0 0 10px; font-size: 40px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; }
+        #nombreGanador { font-size: 80px; font-weight: 900; color: var(--naranja); text-shadow: 2px 4px 10px rgba(0, 0, 0, 0.15); overflow-wrap: anywhere; }
+        #notificacion { font-size: 22px; margin: 20px 0 36px; }
+        #cerrar {
+            background: var(--tinta); color: white; border: none; border-radius: 8px;
+            padding: 15px 50px; font-size: 20px; font-weight: bold; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Sorteo <span>AWS SBG</span></h1>
+        <div class="instrucciones">
+            Para participar, tu API debe estar funcionando. Envía un <code>POST</code> a<br>
+            <code id="urlRegistro"></code><br>
+            con el cuerpo <code>{"nombre": "...", "api_url": "&lt;tu-invoke-url&gt;"}</code>
+        </div>
+    </header>
+
+    <main>
+        <div id="contador"><span>0</span> participantes</div>
+        <div id="fichas"></div>
+    </main>
+
+    <footer>
+        <button id="sortear">Sortear</button>
+        <div id="estado"></div>
+    </footer>
+
+    <div id="overlay">
+        <div class="tarjeta">
+            <h2 id="tituloGanador">¡Tenemos un ganador!</h2>
+            <div id="nombreGanador"></div>
+            <div id="notificacion"></div>
+            <button id="cerrar">Continuar</button>
+        </div>
+    </div>
+
+    <script>
+        const SONDEO_MS = 3000;
+        const fichas = document.getElementById('fichas');
+        const contador = document.querySelector('#contador span');
+        const botonSortear = document.getElementById('sortear');
+        const estado = document.getElementById('estado');
+        const overlay = document.getElementById('overlay');
+        const colores = ['#A864FD', '#29CDFF', '#78FF44', '#FF718D', '#FDFF6A'];
+
+        document.getElementById('urlRegistro').textContent = `${location.origin}/participantes`;
+
+        const elementos = new Map(); // id -> elemento .ficha
+        let participantes = [];
+        let sorteando = false;
+
+        // ---------- Sonido ----------
+        let audio = null;
+        function iniciarAudio() {
+            if (!audio) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) audio = new Ctx();
+            }
+            if (audio && audio.state === 'suspended') audio.resume();
+        }
+        function tono(frecuencia, inicio, duracion, tipo, volumen) {
+            const osc = audio.createOscillator();
+            const ganancia = audio.createGain();
+            osc.type = tipo;
+            osc.frequency.value = frecuencia;
+            ganancia.gain.setValueAtTime(volumen, inicio);
+            ganancia.gain.exponentialRampToValueAtTime(0.001, inicio + duracion);
+            osc.connect(ganancia).connect(audio.destination);
+            osc.start(inicio);
+            osc.stop(inicio + duracion + 0.05);
+        }
+        function tic() {
+            if (audio) tono(1400 + Math.random() * 300, audio.currentTime, 0.04, 'triangle', 0.12);
+        }
+        function fanfarria() {
+            if (!audio) return;
+            const t = audio.currentTime;
+            const notas = [523.25, 659.25, 783.99, 1046.5];
+            notas.forEach((f, i) => tono(f, t + i * 0.12, 0.18, 'square', 0.08));
+            notas.forEach((f) => tono(f, t + 0.5, 1.2, 'triangle', 0.1));
+        }
+
+        // ---------- Participantes ----------
+        function pintar() {
+            const activos = participantes.filter((p) => p.estado === 'participando').length;
+            contador.textContent = activos;
+
+            // Quita fichas de elementos borrados en DynamoDB (por ejemplo, al reiniciar tras el ensayo).
+            const vigentes = new Set(participantes.map((p) => p.id));
+            elementos.forEach((el, id) => {
+                if (!vigentes.has(id)) { el.remove(); elementos.delete(id); }
+            });
+
+            if (participantes.length === 0 && !fichas.querySelector('.vacio')) {
+                const vacio = document.createElement('div');
+                vacio.className = 'vacio';
+                vacio.textContent = 'Esperando a la primera API…';
+                fichas.replaceChildren(vacio);
+            }
+            participantes.forEach((p) => {
+                let el = elementos.get(p.id);
+                if (!el) {
+                    fichas.querySelector('.vacio')?.remove();
+                    el = document.createElement('div');
+                    el.textContent = p.nombre;
+                    elementos.set(p.id, el);
+                    fichas.appendChild(el);
+                }
+                el.className = `ficha ${p.estado}`;
+            });
+        }
+
+        async function cargar(forzar = false) {
+            if (sorteando && !forzar) return;
+            try {
+                const r = await fetch('participantes');
+                if (!r.ok) throw new Error(r.status);
+                participantes = (await r.json()).participantes;
+                pintar();
+            } catch (e) {
+                estado.textContent = `No se pudo consultar la lista (${e.message}).`;
+            }
+        }
+
+        // ---------- Sorteo ----------
+        const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
+
+        async function animar(idGanador) {
+            const ganador = elementos.get(idGanador);
+            const resto = participantes
+                .filter((p) => p.estado === 'participando' && p.id !== idGanador)
+                .map((p) => elementos.get(p.id))
+                .sort(() => Math.random() - 0.5);
+
+            // Empieza rápido y se vuelve lento al final, para el suspenso.
+            for (let i = 0; i < resto.length; i++) {
+                const progreso = resto.length > 1 ? i / (resto.length - 1) : 1;
+                await esperar(70 + 1100 * Math.pow(progreso, 3));
+                resto[i].classList.add('fuera');
+                tic();
+            }
+            await esperar(600);
+            if (ganador) ganador.classList.add('finalista');
+            await esperar(900);
+        }
+
+        function mostrarGanador(resultado) {
+            document.getElementById('nombreGanador').textContent = resultado.nombre;
+            const notificacion = document.getElementById('notificacion');
+            if (resultado.notificado) {
+                document.getElementById('tituloGanador').textContent = '¡Tenemos un ganador!';
+                notificacion.textContent = '✅ Le enviamos un POST a su API: revisa tu chat.';
+                fanfarria();
+                const fin = Date.now() + 4000;
+                (function cuadro() {
+                    confetti({
+                        particleCount: 7, angle: 270, spread: 180, origin: { x: Math.random(), y: -0.1 },
+                        scalar: 2, ticks: 300, gravity: 0.8, colors: colores, shapes: ['square'], zIndex: 1000,
+                    });
+                    if (Date.now() < fin) requestAnimationFrame(cuadro);
+                }());
+            } else {
+                document.getElementById('tituloGanador').textContent = 'Su API no respondió';
+                notificacion.textContent = `⚠️ ${resultado.detalle} Queda fuera del sorteo; vuelve a sortear.`;
+            }
+            overlay.classList.add('show');
+        }
+
+        async function sortear() {
+            let clave = sessionStorage.getItem('sbg-clave-sorteo') || prompt('Clave del sorteo (SORTEO_CLAVE):');
+            if (!clave) return;
+            iniciarAudio();
+
+            sorteando = true;
+            botonSortear.disabled = true;
+            estado.textContent = 'Sorteando…';
+            await cargar(true); // incluye a quien se haya registrado en los últimos segundos
+
+            try {
+                const r = await fetch('sorteo', { method: 'POST', headers: { 'x-clave-sorteo': clave } });
+                const datos = await r.json().catch(() => ({}));
+                if (r.status === 401) sessionStorage.removeItem('sbg-clave-sorteo');
+                if (!r.ok) throw new Error(datos.error || `Error ${r.status}`);
+
+                sessionStorage.setItem('sbg-clave-sorteo', clave);
+                estado.textContent = '';
+                await animar(datos.id);
+                mostrarGanador(datos);
+            } catch (e) {
+                estado.textContent = e.message;
+                terminar();
+            }
+        }
+
+        function terminar() {
+            overlay.classList.remove('show');
+            elementos.forEach((el) => el.classList.remove('fuera', 'finalista'));
+            sorteando = false;
+            botonSortear.disabled = false;
+            cargar();
+        }
+
+        botonSortear.addEventListener('click', sortear);
+        document.getElementById('cerrar').addEventListener('click', terminar);
+
+        setInterval(cargar, SONDEO_MS);
+        cargar();
+    </script>
+</body>
+</html>
