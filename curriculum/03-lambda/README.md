@@ -13,6 +13,8 @@ En septiembre provisionamos un servidor EC2 con Apache. Ese servidor cobra por c
 
 Asegúrate de fijar tu consola de AWS en la región `us-east-1` (N. Virginia).
 
+Si comparten una misma cuenta de AWS entre varios estudiantes, agrega tu identificador al final del nombre de la función (ej. `sbg-uach-api-jperez`) para evitar colisiones.
+
 ## Pasos
 
 ### 1 - Creación de la función Lambda
@@ -86,7 +88,6 @@ def lambda_handler(event, context):
         },
         'body': html_content
     }
-
 ```
 
 * Da clic en el botón **Deploy** (en la izquierda del editor de código) para guardar y compilar los cambios.
@@ -106,7 +107,7 @@ Las funciones Lambda son privadas por defecto. Para que una aplicación web pued
 
 * Serás redirigido a la vista general de la función. En la pestaña de **Configuration**, selecciona **Triggers**.
 * Verás tu API Gateway listado con un **API endpoint** (una URL que empieza con `https://`).
-* Copia esa URL, pégala en una nueva pestaña de tu navegador y agrega los parámetros `?nombre=TuNombre&color=random` al final de la URL (ejemplo: `[https://...amazonaws.com/default/sbg-uach-api?nombre=Ricardo&color=random](https://...amazonaws.com/default/sbg-uach-api?nombre=Ricardo&color=random)`).
+* Copia esa URL, pégala en una nueva pestaña de tu navegador y agrega los parámetros `?nombre=TuNombre&color=random` al final de la URL (ejemplo: `https://...amazonaws.com/default/sbg-uach-api?nombre=Ricardo&color=random`).
 * Presiona F5 (Refrescar) varias veces. Verás cómo el color de fondo y el código hexadecimal en la página HTML cambian instantáneamente. Cada vez que refrescas, AWS aprovisiona el entorno, ejecuta el código Python y devuelve la interfaz en milisegundos.
 
 ### 5 - Auditoría de ejecución en CloudWatch
@@ -118,26 +119,44 @@ Las funciones Lambda son privadas por defecto. Para que una aplicación web pued
 
 ### 6 - Limpieza de recursos (Prevención de cobros huérfanos)
 
-En arquitecturas de nube, los servicios están desacoplados. Eliminar el cómputo (Lambda) no elimina automáticamente el almacenamiento (CloudWatch) ni las reglas de red (API Gateway). Debes purgar cada capa manualmente.
+En arquitecturas de nube, los servicios están desacoplados. Este laboratorio involucra **cuatro** recursos independientes: eliminar el cómputo (Lambda) no elimina la API, el rol de ejecución ni los logs. Debes purgar cada capa manualmente.
 
-**A. Eliminar la función Lambda (Cómputo):**
-
-* En la consola de Lambda, selecciona tu función `sbg-uach-api`.
-* En la parte superior derecha, da clic en **Actions** > **Delete**.
-* Confirma la eliminación escribiendo "confirm" si se te solicita.
-
-**B. Eliminar el endpoint en API Gateway (Red):**
+**A. Eliminar el endpoint en API Gateway (Red):**
 
 * Navega al servicio **API Gateway**.
-* Selecciona el API asociado a tu función (usualmente listado con el mismo nombre).
-* En la parte superior derecha, da clic en **Delete**.
-* Confirma la eliminación.
+* Selecciona la API asociada a tu función (normalmente `sbg-uach-api-API`).
+* Da clic en **Delete** en la parte superior derecha y confirma.
 
-**C. Limpiar los logs en CloudWatch (Almacenamiento):**
+**B. Eliminar la función Lambda (Cómputo):**
 
-* Navega al servicio **CloudWatch**.
-* En el panel izquierdo, bajo **Logs**, da clic en **Log groups**.
-* Busca el grupo de logs de tu función (generalmente `/aws/lambda/sbg-uach-api`).
-* Selecciónalo marcando la casilla de la izquierda.
-* Da clic en **Actions** en la parte superior derecha y selecciona **Delete log group(s)**.
-* Confirma la eliminación para evitar cargos permanentes por retención de datos inactivos.
+* En la consola de **Lambda**, selecciona tu función `sbg-uach-api`.
+* Da clic en **Actions** > **Delete** y confirma escribiendo `confirm` si se te solicita.
+
+**C. Eliminar el rol de ejecución (Identidad):**
+
+Al crear la función, Lambda generó automáticamente un rol con permisos para escribir logs.
+
+* Navega a **IAM** > **Roles**.
+* Busca `sbg-uach-api-role` y selecciona el rol que aparece (termina con un sufijo aleatorio).
+* Da clic en **Delete**, escribe el nombre del rol para confirmar y elimínalo.
+
+**D. Eliminar los logs en CloudWatch (Almacenamiento de logs):**
+
+* Navega a **CloudWatch** > **Logs** > **Log Management**.
+* Selecciona `/aws/lambda/sbg-uach-api`.
+* Da clic en **Actions** > **Delete log group(s)** y confirma para evitar cargos por retención de datos inactivos.
+
+**Verificar que no queden recursos huérfanos**
+
+* **API Gateway**, **Lambda**, **IAM > Roles** y **CloudWatch > Log Management** no deberían mostrar ningún recurso con el prefijo `sbg-uach-api`.
+
+## Recomendaciones de seguridad
+
+- **Autenticación**
+  - La API de este laboratorio es pública (**Security: Open**). En producción, protégela con un *authorizer* de API Gateway (JWT con Amazon Cognito o un Lambda authorizer) o con IAM.
+- **Validación y escape de la entrada**
+  - El código inserta `nombre` y `color` directamente en el HTML. Un valor malicioso podría inyectar código en la página (XSS). En producción, valida cada parámetro y escápalo antes de mostrarlo (por ejemplo, con `html.escape` en Python).
+- **Limitación de solicitudes y costos**
+  - Configura *throttling* en la API y alertas de AWS Budgets: cada petición ejecuta tu función y genera costo.
+- **Privilegio mínimo en roles de servicio**
+  - El rol de ejecución solo debe tener los permisos que el código usa. El rol por defecto solo permite escribir logs; agrega permisos únicamente cuando la función los necesite.

@@ -277,7 +277,7 @@ Costo QPU = (tarifa por tarea) + (número de shots × tarifa por shot del dispos
 
 **D. Eliminar los logs en CloudWatch (Almacenamiento de logs):**
 
-* Navega a **CloudWatch** > **Logs** > **Log groups**.
+* Navega a **CloudWatch** > **Logs** > **Log Management**.
 * Selecciona `/aws/sagemaker/NotebookInstances` (si existe).
 * Da clic en **Actions** > **Delete log group(s)** y confirma.
 

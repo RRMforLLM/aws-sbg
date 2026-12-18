@@ -10,7 +10,6 @@ Inicia sesión en la consola desde tu navegador:
 
 ```text
 https://console.aws.amazon.com
-
 ```
 
 * Si usas tu cuenta personal, entra como **Root user** con tu correo.
@@ -24,7 +23,6 @@ En la esquina superior derecha de la consola, junto a tu nombre, asegúrate de s
 
 ```text
 United States (N. Virginia) us-east-1
-
 ```
 
 ---
@@ -35,7 +33,6 @@ Entra al servicio **Lambda** desde la barra de búsqueda de la consola o directa
 
 ```text
 https://us-east-1.console.aws.amazon.com/lambda/home?region=us-east-1
-
 ```
 
 **Resultado esperado:** El dashboard de Lambda carga correctamente sin mensajes de *You are not authorized* / *No tienes autorización*.
@@ -48,7 +45,6 @@ Busca el servicio **API Gateway** en la consola o entra directamente con:
 
 ```text
 https://us-east-1.console.aws.amazon.com/apigateway/main/apis?region=us-east-1
-
 ```
 
 **Resultado esperado:** El dashboard de APIs carga correctamente y te permite visualizar el botón para crear una nueva API, sin errores de permisos.
