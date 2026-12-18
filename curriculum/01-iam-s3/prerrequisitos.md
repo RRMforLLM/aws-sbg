@@ -8,10 +8,11 @@ Esta guía cubre exclusivamente la preparación del entorno y el cumplimiento de
 
 Instala la herramienta oficial según tu sistema operativo:
 
-### Linux / WSL / macOS
+### Linux / WSL
+
 ```bash
 # Descargar el instalador oficial
-curl "[https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip](https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip)" -o "awscliv2.zip"
+curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
 
 # Descomprimir
 unzip awscliv2.zip
@@ -23,10 +24,19 @@ sudo ./aws/install
 rm -rf aws awscliv2.zip
 ```
 
-> **macOS (Alternativa con Homebrew):**
-> ```bash
-> brew install awscli
-> ```
+### macOS
+
+Con Homebrew:
+
+```bash
+brew install awscli
+```
+
+Si no usas Homebrew, descarga y ejecuta el instalador oficial `AWSCLIV2.pkg`:
+
+```text
+https://awscli.amazonaws.com/AWSCLIV2.pkg
+```
 
 ### Windows (PowerShell)
 
@@ -54,14 +64,14 @@ aws --version
 
 Para que la CLI tenga permisos de crear usuarios IAM y buckets S3:
 
-1. Entra a la **Consola de AWS** $\rightarrow$ Servicio **IAM**.
+1. Entra a la **Consola de AWS** > Servicio **IAM**.
 2. Dirígete a **Users (Usuarios)** y haz clic en tu usuario administrador.
 3. Ve a la pestaña **Security credentials (Credenciales de seguridad)**.
 4. Baja a la sección **Access keys (Claves de acceso)** y selecciona **Create access key**.
-5. Marca el caso de uso **Command Line Interface (CLI)**, acepta las recomendaciones y pulsa **Next** $\rightarrow$ **Create access key**.
+5. Marca el caso de uso **Command Line Interface (CLI)**, acepta las recomendaciones y pulsa **Next** > **Create access key**.
 6. Copia y guarda inmediatamente:
-* **Access Key ID**
-* **Secret Access Key**
+   * **Access Key ID**
+   * **Secret Access Key**
 
 ---
 

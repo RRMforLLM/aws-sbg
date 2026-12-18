@@ -1,15 +1,31 @@
 # Fundamentos de Live Ops: Interacción en Tiempo Real con Amazon EC2, Flask y Godot
 
+## Contexto de la Industria
+
+Los juegos en línea modernos no se actualizan solo con parches: ajustan su comportamiento **en vivo** desde servidores en la nube. A esto se le llama *Live Ops*: eventos, balance de dificultad y configuraciones que cambian sin que el jugador descargue nada.
+
+En este laboratorio el público controla en tiempo real el juego que se proyecta. Un servidor Flask en EC2 guarda el estado del juego y lo expone como JSON; el juego en Godot lo consulta cada medio segundo:
+
+```text
+Público (celular)  →  Panel de sabotaje (formulario HTML)
+                            ↓  HTTP (puerto 8000)
+                     Instancia EC2 con Flask  →  guarda el estado del juego
+                            ↑  GET /variables_juego.json cada 0.5 s
+                     Juego en Godot (presentador)
+```
+
 ## Requisitos previos
 
-* Cuenta de AWS activa
-* Navegador web moderno
-* Godot Engine (versión 4.x) instalado localmente
-* Archivo base del juego en Godot preparado para recibir peticiones HTTP
+* Cuenta de AWS activa.
+* Navegador web moderno.
+* Godot Engine (versión 4.x) instalado localmente.
+* Archivo base del juego en Godot preparado para recibir peticiones HTTP.
 
 ## Prerrequisito adicional
 
-Antes de comenzar, asegúrate de fijar tu consola de AWS en una región específica (ej. `us-east-1` N. Virginia). Todos los recursos deben crearse en la misma región para mantener el orden y evitar costos residuales de recursos huérfanos.
+Asegúrate de fijar tu consola de AWS en la región `us-east-1` (N. Virginia). Todos los recursos deben crearse en la misma región para mantener el orden y evitar costos residuales de recursos huérfanos.
+
+Si comparten una misma cuenta de AWS entre varios estudiantes, agrega tu identificador al final de cada nombre de recurso (ej. `sbg-uach-liveops-server-jperez`) para evitar confusiones.
 
 ## Pasos
 
@@ -18,24 +34,24 @@ Antes de comenzar, asegúrate de fijar tu consola de AWS en una región específ
 **Desde la consola de AWS (UI)**
 
 * Navega al servicio **EC2**.
-* Da clic en **Launch instance** (Lanzar instancia).
+* Da clic en **Launch instance**.
 * **Name**: `sbg-uach-liveops-server`
-* **AMI**: Selecciona **Amazon Linux 2023 AMI** (arquitectura **64-bit (x86)**)
-* **Instance type**: `t2.micro` / `t3.micro` (apto para la capa gratuita)
+* **AMI**: Selecciona **Amazon Linux 2023 AMI** (arquitectura **64-bit (x86)**).
+* **Instance type**: la que aparezca como *Free tier eligible* (normalmente `t3.micro`).
 * **Key pair (login)**: Selecciona **Proceed without a key pair** (óptimo para este laboratorio utilizando Instance Connect).
 
-### 2 - Configuración de Redes y Seguridad
+### 2 - Configuración de red y seguridad
 
 **En la sección Network settings**
 
 * Da clic en **Edit**.
 * Selecciona **Create security group**.
-* **Security group name**: `sbg-liveops-sg`
+* **Security group name**: `sbg-uach-liveops-sg`
 * **Inbound security group rules**:
-* Regla 1: Type `SSH`, Port `22`, Source `Anywhere` (`0.0.0.0/0`)
-* Regla 2: Da clic en **Add security group rule**. Type `HTTP`, Port `80`, Source `Anywhere` (`0.0.0.0/0`)
-* Regla 3: Da clic en **Add security group rule**. Type `HTTPS`, Port `443`, Source `Anywhere` (`0.0.0.0/0`)
-* Regla 4: Da clic en **Add security group rule**. Type `Custom TCP`, Port `8000`, Source `Anywhere` (`0.0.0.0/0`)
+  * Regla 1: Type `SSH`, Port `22`, Source `Anywhere` (`0.0.0.0/0`)
+  * Regla 2: Da clic en **Add security group rule**. Type `HTTP`, Port `80`, Source `Anywhere` (`0.0.0.0/0`)
+  * Regla 3: Da clic en **Add security group rule**. Type `HTTPS`, Port `443`, Source `Anywhere` (`0.0.0.0/0`)
+  * Regla 4: Da clic en **Add security group rule**. Type `Custom TCP`, Port `8000`, Source `Anywhere` (`0.0.0.0/0`)
 
 Da clic en **Launch instance** y espera a que el estado cambie a *Running*.
 
@@ -159,7 +175,6 @@ def get_state():
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=8000, threaded=True)
-
 ```
 
 *(Guarda con `Ctrl+O`, `Enter`, y sal con `Ctrl+X`)*
@@ -205,27 +220,34 @@ func _on_http_request_request_completed(result, response_code, headers, body):
         $Player.jump_force = cloud_data["salto"]
         $Player.speed = cloud_data["velocidad"]
         $GameManager.lives = cloud_data["vidas"]
-
 ```
 
-### 6 - Limpieza de recursos
+### 6 - Limpieza de recursos (Prevención de cobros huérfanos)
 
-**Termina la instancia para detener los cargos de cómputo y almacenamiento:**
+Este laboratorio involucra **dos** recursos: la instancia (con su disco EBS) y el security group. Terminar la instancia no elimina el security group.
 
+**A. Terminar la instancia (Cómputo y almacenamiento):**
+
+* Detén el servidor Flask en la terminal con `Ctrl + C`.
 * En la consola de EC2, selecciona `sbg-uach-liveops-server`.
 * Da clic en **Instance state** > **Terminate (delete) instance**.
-* Confirma la terminación y espera a que el estado cambie a *Terminated*.
-* Navega a **Security Groups** en el panel izquierdo y elimina `sbg-liveops-sg` una vez que la instancia haya sido terminada por completo.
+* Confirma la terminación y espera a que el estado cambie a *Terminated*. El volumen EBS creado con la instancia se elimina junto con ella.
+
+**B. Eliminar el security group (Red):**
+
+* En el panel izquierdo, ve a **Network & Security** > **Security Groups**.
+* Selecciona `sbg-uach-liveops-sg` y da clic en **Actions** > **Delete security groups**. Si aparece un error de que está en uso, espera a que la instancia termine por completo y vuelve a intentarlo.
+
+**Verificar que no queden recursos huérfanos**
+
+* **EC2 > Instances** solo debe mostrar `sbg-uach-liveops-server` como *Terminated* (desaparece de la lista después de un rato).
+* **EC2 > Volumes** y **EC2 > Security Groups** no deberían mostrar recursos de este laboratorio.
 
 ## Recomendaciones de seguridad
 
-* **Exposición de puertos no estándar**
-* El puerto 8000 se expuso globalmente (`0.0.0.0/0`) para permitir el acceso del público al panel. En producción, las APIs y paneles de administración deben operar detrás de un Application Load Balancer (ALB) o API Gateway en los puertos estándar 80/443.
-
-
-* **Validación de Inputs**
-* El script de Flask utilizado no contiene validación estricta de inputs (sanitización). En un entorno real, la inyección de datos maliciosos a través del formulario debe bloquearse antes de actualizar el estado del servidor.
-
-
-* **Terminación de Instancias**
-* Termina la instancia EC2 inmediatamente después del evento. Mantener puertos abiertos con software de demostración sin autenticación es un vector crítico de ataque.
+- **Exposición de puertos no estándar**
+  - El puerto 8000 se expuso globalmente (`0.0.0.0/0`) para permitir el acceso del público al panel. En producción, las APIs y paneles de administración deben operar detrás de un Application Load Balancer (ALB) o API Gateway en los puertos estándar 80/443.
+- **Validación de entradas**
+  - El script de Flask no valida ni sanitiza los datos del formulario. En un entorno real, la inyección de datos maliciosos a través del formulario debe bloquearse antes de actualizar el estado del servidor.
+- **Terminación de instancias**
+  - Termina la instancia EC2 inmediatamente después del evento. Mantener puertos abiertos con software de demostración sin autenticación es un vector crítico de ataque.
