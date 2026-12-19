@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteo AWS SBG · Bedrock</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root { --tinta: #232F3E; --naranja: #FF9900; --fondo: #f0f2f5; --suave: #5f6b7a; --borde: #d9dde3; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+            font-family: Arial, Helvetica, sans-serif; background: var(--fondo); color: var(--tinta);
+        }
+        header { background: var(--tinta); color: white; padding: 22px 32px; }
+        header h1 { margin: 0 0 12px; font-size: 38px; font-weight: 900; letter-spacing: 1px; }
+        header h1 span { color: var(--naranja); }
+        .instrucciones { font-size: 18px; color: #c8d0da; line-height: 1.6; }
+        .instrucciones code {
+            background: rgba(255, 255, 255, 0.1); color: white; padding: 3px 8px; border-radius: 6px;
+            font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 19px; word-break: break-all;
+        }
+
+        main { flex: 1; padding: 24px 32px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+        h2 { margin: 0 0 16px; font-size: 22px; }
+        h2 span { color: var(--naranja); font-size: 30px; }
+
+        #fichas { display: flex; flex-wrap: wrap; gap: 12px; }
+        .ficha {
+            background: white; border-radius: 14px 14px 14px 4px; padding: 10px 14px 10px 18px;
+            font-size: 20px; font-weight: bold; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+            display: flex; align-items: center; gap: 12px;
+            transition: opacity 0.35s ease, transform 0.35s ease, filter 0.35s ease;
+            animation: llegar 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .numero {
+            min-width: 44px; padding: 4px 8px; border-radius: 8px; text-align: center;
+            background: var(--tinta); color: white; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 18px;
+        }
+        .numero.negado { background: #c8d0da; color: var(--tinta); }
+        .ficha.fuera { opacity: 0.12; transform: scale(0.85); filter: grayscale(1); }
+        .ficha.ganador { background: var(--naranja); }
+        .ficha.finalista { transform: scale(1.3); background: var(--naranja); box-shadow: 0 8px 30px rgba(255, 153, 0, 0.5); }
+        @keyframes llegar { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .vacio { color: var(--suave); font-size: 20px; }
+
+        #analisis {
+            background: white; border-radius: 14px; padding: 20px 22px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+        }
+        #oculto { color: var(--suave); font-size: 20px; line-height: 1.5; text-align: center; padding: 30px 10px; }
+        #oculto b { color: var(--tinta); }
+        #histograma { display: none; }
+        .revelado #histograma { display: block; }
+        .revelado #oculto { display: none; }
+
+        #barras { height: 220px; display: flex; align-items: flex-end; gap: 1px; border-bottom: 2px solid var(--tinta); }
+        .barra { flex: 1; background: #c8d0da; min-height: 0; position: relative; transition: height 0.6s ease; border-radius: 2px 2px 0 0; }
+        .barra.repetida { background: var(--naranja); }
+        .barra .cuenta {
+            position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+            font-size: 13px; font-weight: bold; white-space: nowrap; margin-bottom: 2px;
+        }
+        #eje { display: flex; justify-content: space-between; font-size: 13px; color: var(--suave); margin-top: 4px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+        #estadisticas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
+        .dato { background: var(--fondo); border-radius: 10px; padding: 12px; text-align: center; }
+        .dato .valor { font-size: 34px; font-weight: 900; color: var(--naranja); }
+        .dato .etiqueta { font-size: 14px; color: var(--suave); margin-top: 4px; line-height: 1.3; }
+        #conclusion { margin: 16px 0 0; font-size: 17px; line-height: 1.5; }
+
+        footer { padding: 18px 32px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+        footer button {
+            border: none; border-radius: 10px; font-weight: 900; cursor: pointer; transition: transform 0.1s;
+        }
+        footer button:hover { transform: scale(1.04); }
+        footer button:disabled { opacity: 0.5; cursor: default; transform: none; }
+        #sortear { background: var(--naranja); color: var(--tinta); padding: 18px 60px; font-size: 24px; }
+        #revelar { background: var(--tinta); color: white; padding: 18px 30px; font-size: 18px; }
+        #estado { font-size: 18px; color: var(--suave); }
+
+        #overlay {
+            position: fixed; inset: 0; background: rgba(240, 242, 245, 0.9); backdrop-filter: blur(5px);
+            display: flex; justify-content: center; align-items: center; z-index: 100;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+        }
+        #overlay.show { opacity: 1; pointer-events: all; }
+        .tarjeta { text-align: center; max-width: 960px; padding: 20px; transform: scale(0.5); transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        #overlay.show .tarjeta { transform: scale(1); }
+        .tarjeta h2 { margin: 0 0 10px; font-size: 40px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; }
+        #nombreGanador { font-size: 80px; font-weight: 900; color: var(--naranja); text-shadow: 2px 4px 10px rgba(0, 0, 0, 0.15); overflow-wrap: anywhere; }
+        #leccion { font-size: 21px; margin: 18px auto 0; max-width: 760px; line-height: 1.5; }
+        #anuncio {
+            display: none; margin: 22px auto 0; max-width: 760px; padding: 18px 22px; border-radius: 14px;
+            background: white; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.1); font-size: 22px; line-height: 1.5;
+            text-align: left; white-space: pre-wrap; overflow-wrap: anywhere;
+        }
+        #anuncio small { display: block; font-size: 14px; color: var(--suave); margin-bottom: 8px; }
+        .botones { margin-top: 28px; display: flex; gap: 12px; justify-content: center; }
+        .botones button { border: none; border-radius: 8px; padding: 15px 36px; font-size: 19px; font-weight: bold; cursor: pointer; }
+        #leerAnuncio { background: var(--naranja); color: var(--tinta); }
+        #cerrar { background: var(--tinta); color: white; }
+
+        @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Sorteo <span>AWS SBG</span> · Bedrock</h1>
+        <div class="instrucciones">
+            Para participar, tu asistente debe estar funcionando. Envía un <code>POST</code> a<br>
+            <code id="urlRegistro"></code><br>
+            con el cuerpo <code>{"nombre": "...", "api_url": "&lt;tu-invoke-url&gt;"}</code>.
+            Tu propio modelo elegirá tu número.
+        </div>
+    </header>
+
+    <main>
+        <section>
+            <h2><span id="contador">0</span> participantes</h2>
+            <div id="fichas"></div>
+        </section>
+
+        <section id="analisis">
+            <h2>¿Qué tan aleatoria es la IA?</h2>
+            <div id="oculto">
+                Cada asistente eligió un número del 1 al 100 con <b>temperatura 1</b>, la más "creativa".<br><br>
+                Si de verdad fueran al azar, con <b id="nPrevio">0</b> participantes esperaríamos
+                <b id="esperadoPrevio">0</b> números distintos.<br><br>
+                <b>¿Cuántos creen que hay?</b>
+            </div>
+            <div id="histograma">
+                <div id="barras"></div>
+                <div id="eje"><span>1</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+                <div id="estadisticas">
+                    <div class="dato"><div class="valor" id="distintos">0</div><div class="etiqueta">números distintos</div></div>
+                    <div class="dato"><div class="valor" id="esperados">0</div><div class="etiqueta">esperados si fuera al azar</div></div>
+                    <div class="dato"><div class="valor" id="favorito">—</div><div class="etiqueta" id="favoritoEtiqueta">el favorito del modelo</div></div>
+                </div>
+                <p id="conclusion"></p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <button id="sortear">Sortear</button>
+        <button id="revelar">Revelar números</button>
+        <div id="estado"></div>
+    </footer>
+
+    <div id="overlay">
+        <div class="tarjeta">
+            <h2>¡Tenemos un ganador!</h2>
+            <div id="nombreGanador"></div>
+            <div id="leccion"></div>
+            <div id="anuncio"></div>
+            <div class="botones">
+                <button id="leerAnuncio">Leer el anuncio de su asistente</button>
+                <button id="cerrar">Continuar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SONDEO_MS = 3000;
+        const fichas = document.getElementById('fichas');
+        const botonSortear = document.getElementById('sortear');
+        const botonRevelar = document.getElementById('revelar');
+        const estado = document.getElementById('estado');
+        const analisis = document.getElementById('analisis');
+        const overlay = document.getElementById('overlay');
+        const colores = ['#A864FD', '#29CDFF', '#78FF44', '#FF718D', '#FDFF6A'];
+
+        document.getElementById('urlRegistro').textContent = `${location.origin}/participantes`;
+
+        const elementos = new Map(); // id -> { ficha, numero }
+        let participantes = [];
+        let sorteando = false;
+        let revelado = false;
+        let resultado = null;
+
+        // ---------- Histograma ----------
+        const barras = [];
+        for (let n = 1; n <= 100; n++) {
+            const b = document.createElement('div');
+            b.className = 'barra';
+            b.title = String(n);
+            document.getElementById('barras').appendChild(b);
+            barras.push(b);
+        }
+
+        // Números distintos esperados si N personas eligieran al azar entre 100: 100 · (1 − 0.99^N).
+        const esperadosAlAzar = (n) => Math.round(100 * (1 - Math.pow(0.99, n)));
+
+        function pintarAnalisis() {
+            const numeros = participantes.map((p) => p.numero).filter((n) => n !== undefined && n !== null);
+            const negados = participantes.length - numeros.length;
+            const cuentas = new Array(101).fill(0);
+            numeros.forEach((n) => { cuentas[n] += 1; });
+            const maximo = Math.max(1, ...cuentas);
+
+            barras.forEach((b, i) => {
+                const c = cuentas[i + 1];
+                b.style.height = `${(c / maximo) * 100}%`;
+                b.classList.toggle('repetida', c > 1);
+                b.replaceChildren();
+                if (c > 1) {
+                    const etiqueta = document.createElement('span');
+                    etiqueta.className = 'cuenta';
+                    etiqueta.textContent = `${i + 1}`;
+                    b.appendChild(etiqueta);
+                }
+            });
+
+            const distintos = cuentas.filter((c) => c > 0).length;
+            const esperados = esperadosAlAzar(numeros.length);
+            const favorito = cuentas.indexOf(Math.max(...cuentas));
+
+            document.getElementById('nPrevio').textContent = numeros.length;
+            document.getElementById('esperadoPrevio').textContent = `≈ ${esperados}`;
+            document.getElementById('distintos').textContent = distintos;
+            document.getElementById('esperados').textContent = `≈ ${esperados}`;
+            document.getElementById('favorito').textContent = numeros.length ? favorito : '—';
+            document.getElementById('favoritoEtiqueta').textContent = numeros.length
+                ? `el favorito del modelo (${cuentas[favorito]} ${cuentas[favorito] === 1 ? 'vez' : 'veces'})`
+                : 'el favorito del modelo';
+
+            let texto = '';
+            if (numeros.length >= 5) {
+                texto = distintos < esperados * 0.75
+                    ? `Mismo modelo, mismas instrucciones: las respuestas se amontonan. El modelo no "tira un dado": predice el texto más probable.`
+                    : `Esta vez el modelo se repartió bastante. Aun así, nada garantiza que cada número tenga la misma probabilidad.`;
+            }
+            if (negados > 0) {
+                texto += ` ${negados} ${negados === 1 ? 'asistente se negó' : 'asistentes se negaron'} a elegir: su prompt de sistema solo permite hablar de AWS.`;
+            }
+            document.getElementById('conclusion').textContent = texto.trim();
+        }
+
+        botonRevelar.addEventListener('click', () => {
+            revelado = !revelado;
+            analisis.classList.toggle('revelado', revelado);
+            botonRevelar.textContent = revelado ? 'Ocultar números' : 'Revelar números';
+            pintar();
+        });
+
+        // ---------- Sonido ----------
+        let audio = null;
+        function iniciarAudio() {
+            if (!audio) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) audio = new Ctx();
+            }
+            if (audio && audio.state === 'suspended') audio.resume();
+        }
+        function tono(frecuencia, inicio, duracion, tipo, volumen) {
+            const osc = audio.createOscillator();
+            const ganancia = audio.createGain();
+            osc.type = tipo;
+            osc.frequency.value = frecuencia;
+            ganancia.gain.setValueAtTime(volumen, inicio);
+            ganancia.gain.exponentialRampToValueAtTime(0.001, inicio + duracion);
+            osc.connect(ganancia).connect(audio.destination);
+            osc.start(inicio);
+            osc.stop(inicio + duracion + 0.05);
+        }
+        function tic() {
+            if (audio) tono(1400 + Math.random() * 300, audio.currentTime, 0.04, 'triangle', 0.12);
+        }
+        function fanfarria() {
+            if (!audio) return;
+            const t = audio.currentTime;
+            const notas = [523.25, 659.25, 783.99, 1046.5];
+            notas.forEach((f, i) => tono(f, t + i * 0.12, 0.18, 'square', 0.08));
+            notas.forEach((f) => tono(f, t + 0.5, 1.2, 'triangle', 0.1));
+        }
+
+        // ---------- Participantes ----------
+        function pintar() {
+            document.getElementById('contador').textContent =
+                participantes.filter((p) => p.estado === 'participando').length;
+
+            // Quita fichas de elementos borrados en DynamoDB (por ejemplo, al reiniciar tras el ensayo).
+            const vigentes = new Set(participantes.map((p) => p.id));
+            elementos.forEach((el, id) => {
+                if (!vigentes.has(id)) { el.ficha.remove(); elementos.delete(id); }
+            });
+
+            if (participantes.length === 0 && !fichas.querySelector('.vacio')) {
+                const vacio = document.createElement('div');
+                vacio.className = 'vacio';
+                vacio.textContent = 'Esperando al primer asistente…';
+                fichas.replaceChildren(vacio);
+            }
+            participantes.forEach((p) => {
+                let el = elementos.get(p.id);
+                if (!el) {
+                    fichas.querySelector('.vacio')?.remove();
+                    const ficha = document.createElement('div');
+                    const nombre = document.createElement('span');
+                    nombre.textContent = p.nombre;
+                    const numero = document.createElement('span');
+                    ficha.append(nombre, numero);
+                    el = { ficha, numero };
+                    elementos.set(p.id, el);
+                    fichas.appendChild(ficha);
+                }
+                el.ficha.className = `ficha ${p.estado}`;
+                const tieneNumero = p.numero !== undefined && p.numero !== null;
+                el.numero.className = 'numero' + (tieneNumero ? '' : ' negado');
+                el.numero.textContent = !revelado ? '?' : tieneNumero ? p.numero : '🤐';
+            });
+            pintarAnalisis();
+        }
+
+        async function cargar(forzar = false) {
+            if (sorteando && !forzar) return;
+            try {
+                const r = await fetch('participantes');
+                if (!r.ok) throw new Error(r.status);
+                participantes = (await r.json()).participantes;
+                pintar();
+            } catch (e) {
+                estado.textContent = `No se pudo consultar la lista (${e.message}).`;
+            }
+        }
+
+        // ---------- Sorteo ----------
+        const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
+
+        async function animar(idGanador) {
+            const ganador = elementos.get(idGanador);
+            const resto = participantes
+                .filter((p) => p.estado === 'participando' && p.id !== idGanador)
+                .map((p) => elementos.get(p.id))
+                .filter(Boolean)
+                .sort(() => Math.random() - 0.5);
+
+            // Empieza rápido y se vuelve lento al final, para el suspenso.
+            for (let i = 0; i < resto.length; i++) {
+                const progreso = resto.length > 1 ? i / (resto.length - 1) : 1;
+                await esperar(70 + 1100 * Math.pow(progreso, 3));
+                resto[i].ficha.classList.add('fuera');
+                tic();
+            }
+            await esperar(600);
+            if (ganador) ganador.ficha.classList.add('finalista');
+            await esperar(900);
+        }
+
+        function mostrarGanador(r) {
+            resultado = r;
+            document.getElementById('nombreGanador').textContent = r.nombre;
+
+            const eleccion = r.numero !== null && r.numero !== undefined
+                ? `Su asistente eligió el ${r.numero}, pero eso no importó: `
+                : 'Su asistente no quiso elegir número, y no importó: ';
+            document.getElementById('leccion').textContent =
+                `${eleccion}el ganador salió de secrets.choice entre ${r.participantes} participantes, ` +
+                'con la misma probabilidad para cada quien. Para algo justo o seguro, no le pidas azar a un modelo.';
+
+            const anuncio = document.getElementById('anuncio');
+            anuncio.style.display = 'none';
+            document.getElementById('leerAnuncio').style.display = '';
+
+            fanfarria();
+            const fin = Date.now() + 4000;
+            (function cuadro() {
+                confetti({
+                    particleCount: 7, angle: 270, spread: 180, origin: { x: Math.random(), y: -0.1 },
+                    scalar: 2, ticks: 300, gravity: 0.8, colors: colores, shapes: ['square'], zIndex: 1000,
+                });
+                if (Date.now() < fin) requestAnimationFrame(cuadro);
+            }());
+            overlay.classList.add('show');
+        }
+
+        // El anuncio lo escribió el modelo del ganador: se muestra solo cuando quien imparte lo decide,
+        // y siempre como texto (textContent), nunca como HTML.
+        document.getElementById('leerAnuncio').addEventListener('click', () => {
+            const anuncio = document.getElementById('anuncio');
+            const etiqueta = document.createElement('small');
+            const cuerpo = document.createElement('div');
+            if (resultado.anuncio) {
+                etiqueta.textContent = `Escrito por el asistente de ${resultado.nombre} (Amazon Bedrock):`;
+                cuerpo.textContent = resultado.anuncio;
+            } else {
+                etiqueta.textContent = 'Su asistente no respondió';
+                cuerpo.textContent = `${resultado.detalle_anuncio} ¡Pero el premio sigue siendo suyo!`;
+            }
+            anuncio.replaceChildren(etiqueta, cuerpo);
+            anuncio.style.display = 'block';
+            document.getElementById('leerAnuncio').style.display = 'none';
+        });
+
+        async function sortear() {
+            const clave = sessionStorage.getItem('sbg-clave-sorteo') || prompt('Clave del sorteo (SORTEO_CLAVE):');
+            if (!clave) return;
+            iniciarAudio();
+
+            sorteando = true;
+            botonSortear.disabled = true;
+            estado.textContent = 'Sorteando y pidiéndole el anuncio al asistente del ganador…';
+            await cargar(true); // incluye a quien se haya registrado en los últimos segundos
+
+            try {
+                const r = await fetch('sorteo', { method: 'POST', headers: { 'x-clave-sorteo': clave } });
+                const datos = await r.json().catch(() => ({}));
+                if (r.status === 401) sessionStorage.removeItem('sbg-clave-sorteo');
+                if (!r.ok) throw new Error(datos.error || `Error ${r.status}`);
+
+                sessionStorage.setItem('sbg-clave-sorteo', clave);
+                estado.textContent = '';
+                await animar(datos.id);
+                mostrarGanador(datos);
+            } catch (e) {
+                estado.textContent = e.message;
+                terminar();
+            }
+        }
+
+        function terminar() {
+            overlay.classList.remove('show');
+            elementos.forEach((el) => el.ficha.classList.remove('fuera', 'finalista'));
+            sorteando = false;
+            botonSortear.disabled = false;
+            cargar();
+        }
+
+        botonSortear.addEventListener('click', sortear);
+        document.getElementById('cerrar').addEventListener('click', terminar);
+
+        setInterval(cargar, SONDEO_MS);
+        cargar();
+    </script>
+</body>
+</html>

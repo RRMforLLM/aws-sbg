@@ -5,3 +5,4 @@
 - [Documentación: Amazon Bedrock Guardrails](https://docs.aws.amazon.com/es_es/bedrock/latest/userguide/guardrails.html)
 - [Precios de Amazon Bedrock](https://aws.amazon.com/bedrock/pricing/)
 - [IA responsable en AWS](https://aws.amazon.com/ai/responsible-ai/)
+- [Documentación de Python: módulo `secrets` (aleatoriedad criptográfica)](https://docs.python.org/es/3/library/secrets.html)
